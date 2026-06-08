@@ -13,7 +13,6 @@ using Kavita.Server.Attributes;
 using Kavita.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using VersOne.Epub;
 
 namespace Kavita.Server.Controllers;
 
@@ -48,10 +47,9 @@ public class BookController(
                 await cacheService.Ensure(chapterId);
 
                 var file = cacheService.GetCachedFile(chapterId, mangaFile.FilePath);
-                using var book = await EpubReader.OpenBookAsync(file, BookService.LenientBookReaderOptions);
-                if (book == null) return NotFound();
-
-                bookTitle = book.Title;
+                var ignoreInvalidEpubNavFile = await GetIgnoreInvalidEpubNavFileAsync(dto.LibraryId);
+                bookTitle = bookService.GetComicInfo(file, ignoreInvalidEpubNavFile)?.Title
+                    ?? Path.GetFileNameWithoutExtension(file);
 
                 break;
             }
@@ -110,9 +108,12 @@ public class BookController(
 
         var chapter = await cacheService.Ensure(chapterId);
         if (chapter == null) return BadRequest(await localizationService.GetAsync("en", "chapter-doesnt-exist"));
+        var chapterInfo = await unitOfWork.ChapterRepository.GetChapterInfoDtoAsync(chapterId);
+        if (chapterInfo == null) return BadRequest(await localizationService.GetAsync("en", "chapter-doesnt-exist"));
 
         var cachedFilePath = Path.Join(cacheService.GetCachePath(chapterId), Path.GetFileName(chapter.Files.ElementAt(0).FilePath));
-        var result = await bookService.GetResourceAsync(cachedFilePath, file);
+        var result = await bookService.GetResourceAsync(cachedFilePath, file,
+            await GetIgnoreInvalidEpubNavFileAsync(chapterInfo.LibraryId));
 
         if (!result.IsSuccess) return BadRequest(await localizationService.GetAsync("en", result.ErrorMessage));
 
@@ -134,10 +135,13 @@ public class BookController(
 
         var chapter = await unitOfWork.ChapterRepository.GetChapterAsync(chapterId);
         if (chapter == null) return BadRequest(await localizationService.TranslateAsync(UserId, "chapter-doesnt-exist"));
+        var chapterInfo = await unitOfWork.ChapterRepository.GetChapterInfoDtoAsync(chapterId);
+        if (chapterInfo == null) return BadRequest(await localizationService.TranslateAsync(UserId, "chapter-doesnt-exist"));
 
         try
         {
-            return Ok(await bookService.GenerateTableOfContents(chapter));
+            return Ok(await bookService.GenerateTableOfContents(chapter,
+                await GetIgnoreInvalidEpubNavFileAsync(chapterInfo.LibraryId)));
         }
         catch (KavitaException ex)
         {
@@ -160,6 +164,8 @@ public class BookController(
         var chapter = await cacheService.Ensure(chapterId);
         if (chapter == null) return BadRequest(await localizationService.TranslateAsync(UserId, "chapter-doesnt-exist"));
         var path = cacheService.GetCachedFile(chapter);
+        var chapterInfo = await unitOfWork.ChapterRepository.GetChapterInfoDtoAsync(chapterId);
+        if (chapterInfo == null) return BadRequest(await localizationService.TranslateAsync(UserId, "chapter-doesnt-exist"));
 
         var baseUrl = "//" + Request.Host + Request.PathBase + "/api/";
 
@@ -169,11 +175,17 @@ public class BookController(
                 await unitOfWork.UserTableOfContentRepository.GetPersonalToCForPage(UserId, chapterId, page);
             var annotations = await unitOfWork.UserRepository.GetAnnotationsByPage(UserId, chapter.Id, page);
 
-            return Ok(await bookService.GetBookPage(UserId, page, chapterId, path, baseUrl, ptocBookmarks, annotations));
+            return Ok(await bookService.GetBookPage(UserId, page, chapterId, path, baseUrl, ptocBookmarks, annotations,
+                await GetIgnoreInvalidEpubNavFileAsync(chapterInfo.LibraryId)));
         }
         catch (KavitaException ex)
         {
             return BadRequest(await localizationService.TranslateAsync(UserId, ex.Message));
         }
+    }
+
+    private async Task<bool> GetIgnoreInvalidEpubNavFileAsync(int libraryId)
+    {
+        return (await unitOfWork.LibraryRepository.GetLibraryForIdAsync(libraryId))?.IgnoreInvalidEpubNavFile ?? false;
     }
 }

@@ -40,12 +40,13 @@ public class MockReadingItemService : IReadingItemService
         return null;
     }
 
-    public int GetNumberOfPages(string filePath, MangaFormat format)
+    public int GetNumberOfPages(string filePath, MangaFormat format, bool ignoreInvalidEpubNavFile = false)
     {
         return 1;
     }
 
-    public string GetCoverImage(string fileFilePath, string fileName, MangaFormat format, EncodeFormat encodeFormat, CoverImageSize size  = CoverImageSize.Default)
+    public string GetCoverImage(string fileFilePath, string fileName, MangaFormat format, EncodeFormat encodeFormat,
+        CoverImageSize size  = CoverImageSize.Default, bool ignoreInvalidEpubNavFile = false)
     {
         return string.Empty;
     }
@@ -55,7 +56,8 @@ public class MockReadingItemService : IReadingItemService
         throw new NotImplementedException();
     }
 
-    public ParserInfo Parse(string path, string rootPath, string libraryRoot, LibraryType type, bool enableMetadata)
+    public ParserInfo Parse(string path, string rootPath, string libraryRoot, LibraryType type, bool enableMetadata,
+        bool ignoreInvalidEpubNavFile = false)
     {
         if (_comicVineParser.IsApplicable(path, type))
         {
@@ -67,7 +69,7 @@ public class MockReadingItemService : IReadingItemService
         }
         if (_bookParser.IsApplicable(path, type))
         {
-            return _bookParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, GetComicInfo(path));
+            return _bookParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, GetComicInfo(path), ignoreInvalidEpubNavFile);
         }
         if (_pdfParser.IsApplicable(path, type))
         {
@@ -81,9 +83,10 @@ public class MockReadingItemService : IReadingItemService
         return null;
     }
 
-    public ParserInfo ParseFile(string path, string rootPath, string libraryRoot, LibraryType type, bool enableMetadata)
+    public ParserInfo ParseFile(string path, string rootPath, string libraryRoot, LibraryType type, bool enableMetadata,
+        bool ignoreInvalidEpubNavFile = false)
     {
-        return Parse(path, rootPath, libraryRoot, type, enableMetadata);
+        return Parse(path, rootPath, libraryRoot, type, enableMetadata, ignoreInvalidEpubNavFile);
     }
 }
 

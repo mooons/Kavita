@@ -27,12 +27,13 @@ internal class MockReadingItemServiceForCacheService : IReadingItemService
         return null;
     }
 
-    public int GetNumberOfPages(string filePath, MangaFormat format)
+    public int GetNumberOfPages(string filePath, MangaFormat format, bool ignoreInvalidEpubNavFile = false)
     {
         return 1;
     }
 
-    public string GetCoverImage(string fileFilePath, string fileName, MangaFormat format, EncodeFormat encodeFormat, CoverImageSize size = CoverImageSize.Default)
+    public string GetCoverImage(string fileFilePath, string fileName, MangaFormat format, EncodeFormat encodeFormat,
+        CoverImageSize size = CoverImageSize.Default, bool ignoreInvalidEpubNavFile = false)
     {
         return string.Empty;
     }
@@ -47,7 +48,8 @@ internal class MockReadingItemServiceForCacheService : IReadingItemService
         throw new System.NotImplementedException();
     }
 
-    public ParserInfo ParseFile(string path, string rootPath, string libraryRoot, LibraryType type, bool enableMetadata = true)
+    public ParserInfo ParseFile(string path, string rootPath, string libraryRoot, LibraryType type, bool enableMetadata = true,
+        bool ignoreInvalidEpubNavFile = false)
     {
         throw new System.NotImplementedException();
     }

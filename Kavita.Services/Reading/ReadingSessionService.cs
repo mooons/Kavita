@@ -334,7 +334,12 @@ public sealed class ReadingSessionService : IReadingSessionService, IDisposable,
         ICacheService cacheService, IServiceScope scope)
     {
         var bookService = scope.ServiceProvider.GetRequiredService<IBookService>();
+        var context = scope.ServiceProvider.GetRequiredService<IDataContext>();
         var cachedFilePath = cacheService.GetCachedFile(chapter);
+        var ignoreInvalidEpubNavFile = await context.Library
+            .Where(l => l.Id == activity.LibraryId)
+            .Select(l => l.IgnoreInvalidEpubNavFile)
+            .SingleOrDefaultAsync();
 
         if (string.IsNullOrEmpty(activity.StartBookScrollId))
         {
@@ -350,7 +355,8 @@ public sealed class ReadingSessionService : IReadingSessionService, IDisposable,
                     activity.StartBookScrollId,
                     activity.StartPage,
                     progressDto.BookScrollId!,
-                    progressDto.PageNum
+                    progressDto.PageNum,
+                    ignoreInvalidEpubNavFile
                 );
             }
             catch (Exception ex)

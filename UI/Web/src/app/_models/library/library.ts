@@ -38,6 +38,7 @@ export interface Library extends LiteLibrary{
     allowScrobbling: boolean;
     allowMetadataMatching: boolean;
     enableMetadata: boolean;
+    ignoreInvalidEpubNavFile: boolean;
     removePrefixForSortName: boolean;
     collapseSeriesRelationships: boolean;
     inheritWebLinksFromFirstChapter: boolean;

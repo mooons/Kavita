@@ -102,6 +102,7 @@ export class LibrarySettingsModalComponent implements OnInit {
   private readonly coverChooserConfigFactory = inject(CoverChooserConfigFactoryService);
 
   protected readonly LibraryType = LibraryType;
+  protected readonly FileTypeGroup = FileTypeGroup;
   protected readonly Tabs = Tabs;
   protected readonly WikiLink = WikiLink;
   protected readonly Action = Action;
@@ -128,6 +129,7 @@ export class LibrarySettingsModalComponent implements OnInit {
     allowMetadataMatching: new FormControl<boolean>(true, { nonNullable: true, validators: [] }),
     collapseSeriesRelationships: new FormControl<boolean>(false, { nonNullable: true, validators: [] }),
     enableMetadata: new FormControl<boolean>(true, { nonNullable: true, validators: [] }), // required validator doesn't check value, just if true
+    ignoreInvalidEpubNavFile: new FormControl<boolean>(false, { nonNullable: true, validators: [] }),
     removePrefixForSortName: new FormControl<boolean>(false, { nonNullable: true, validators: [] }),
     inheritWebLinksFromFirstChapter: new FormControl<boolean>(false, { nonNullable: true, validators: []}),
     defaultLanguage: new FormControl<string>('', {nonNullable: true, validators: []}),
@@ -297,6 +299,7 @@ export class LibrarySettingsModalComponent implements OnInit {
       this.libraryForm.get('allowMetadataMatching')?.setValue(this.IsMetadataDownloadEligible ? this.library.allowMetadataMatching : false);
       this.libraryForm.get('excludePatterns')?.setValue(this.excludePatterns ? this.library.excludePatterns : false);
       this.libraryForm.get('enableMetadata')?.setValue(this.library.enableMetadata);
+      this.libraryForm.get('ignoreInvalidEpubNavFile')?.setValue(this.library.ignoreInvalidEpubNavFile);
       this.libraryForm.get('removePrefixForSortName')?.setValue(this.library.removePrefixForSortName);
       this.libraryForm.get('inheritWebLinksFromFirstChapter')?.setValue(this.library.inheritWebLinksFromFirstChapter);
       this.libraryForm.get('defaultLanguage')?.setValue(this.library.defaultLanguage);

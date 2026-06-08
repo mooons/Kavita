@@ -57,7 +57,9 @@ public class AnnotationService(
 
             try
             {
-                var toc = await bookService.GenerateTableOfContents(chapter);
+                var ignoreInvalidEpubNavFile =
+                    (await unitOfWork.LibraryRepository.GetLibraryForIdAsync(dto.LibraryId, ct: ct))?.IgnoreInvalidEpubNavFile ?? false;
+                var toc = await bookService.GenerateTableOfContents(chapter, ignoreInvalidEpubNavFile, ct);
                 var pageTocs = BookChapterItemHelper.GetTocForPage(toc, dto.PageNumber);
                 if (pageTocs.Count > 0)
                 {

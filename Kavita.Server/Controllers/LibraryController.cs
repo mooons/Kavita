@@ -77,6 +77,7 @@ public class LibraryController(
             .WithAllowScrobbling(dto.AllowScrobbling)
             .WithAllowMetadataMatching(dto.AllowMetadataMatching)
             .WithEnableMetadata(dto.EnableMetadata)
+            .WithIgnoreInvalidEpubNavFile(dto.IgnoreInvalidEpubNavFile)
             .Build();
 
         library.LibraryFileTypes = dto.FileGroupTypes
@@ -422,6 +423,7 @@ public class LibraryController(
                 AllowScrobbling = sourceLibrary.AllowScrobbling,
                 ExcludePatterns = sourceLibrary.LibraryExcludePatterns.Select(p => p.Pattern).ToList(),
                 FolderWatching = sourceLibrary.FolderWatching,
+                IgnoreInvalidEpubNavFile = sourceLibrary.IgnoreInvalidEpubNavFile,
                 ManageCollections = sourceLibrary.ManageCollections,
                 FileGroupTypes = sourceLibrary.LibraryFileTypes.Select(t => t.FileTypeGroup).ToList(),
                 IncludeInDashboard = sourceLibrary.IncludeInDashboard,
@@ -701,6 +703,7 @@ public class LibraryController(
         library.AllowScrobbling = dto.AllowScrobbling;
         library.AllowMetadataMatching = dto.AllowMetadataMatching;
         library.EnableMetadata = dto.EnableMetadata;
+        library.IgnoreInvalidEpubNavFile = dto.IgnoreInvalidEpubNavFile;
         library.RemovePrefixForSortName = dto.RemovePrefixForSortName;
         library.InheritWebLinksFromFirstChapter = dto.InheritWebLinksFromFirstChapter;
         library.DefaultLanguage = dto.DefaultLanguage;

@@ -79,7 +79,7 @@ public class WordCountAnalyzerService(
 
                 try
                 {
-                    await ProcessSeries(series, forceUpdate, false);
+                    await ProcessSeries(series, forceUpdate, false, library.IgnoreInvalidEpubNavFile);
                 }
                 catch (Exception ex)
                 {
@@ -109,6 +109,7 @@ public class WordCountAnalyzerService(
     public async Task ScanSeries(int libraryId, int seriesId, bool forceUpdate = true, CancellationToken ct = default)
     {
         var sw = Stopwatch.StartNew();
+        var library = await unitOfWork.LibraryRepository.GetLibraryForIdAsync(libraryId, ct: ct);
         var series = await unitOfWork.SeriesRepository.GetFullSeriesForSeriesIdAsync(seriesId, ct);
         if (series == null)
         {
@@ -119,7 +120,7 @@ public class WordCountAnalyzerService(
         await eventHub.SendMessageAsync(MessageFactory.NotificationProgress,
             MessageFactory.WordCountAnalyzerProgressEvent(libraryId, 0F, ProgressEventType.Started, series.Name), ct: ct);
 
-        await ProcessSeries(series, forceUpdate);
+        await ProcessSeries(series, forceUpdate, ignoreInvalidEpubNavFile: library?.IgnoreInvalidEpubNavFile ?? false);
 
         if (unitOfWork.HasChanges())
         {
@@ -133,7 +134,8 @@ public class WordCountAnalyzerService(
     }
 
 
-    private async Task ProcessSeries(Series series, bool forceUpdate = false, bool useFileName = true)
+    private async Task ProcessSeries(Series series, bool forceUpdate = false, bool useFileName = true,
+        bool ignoreInvalidEpubNavFile = false)
     {
         var isEpub = series.Format == MangaFormat.Epub;
         var existingWordCount = series.WordCount;
@@ -165,7 +167,8 @@ public class WordCountAnalyzerService(
                         try
                         {
                             // default: Replace with BookService method, we will loose progress but these tasks are usually fast
-                            using var book = await EpubReader.OpenBookAsync(filePath, BookService.LenientBookReaderOptions);
+                            using var book = await EpubReader.OpenBookAsync(filePath,
+                                BookService.GetLenientBookReaderOptions(ignoreInvalidEpubNavFile));
 
                             var totalPages = book.Content.Html.Local;
                             foreach (var bookPage in totalPages)

@@ -12,10 +12,10 @@ namespace Kavita.API.Services;
 
 public interface IBookService
 {
-    int GetNumberOfPages(string filePath);
-    string GetCoverImage(string fileFilePath, string fileName, string outputDirectory, EncodeFormat encodeFormat, CoverImageSize size = CoverImageSize.Default);
-    ComicInfo? GetComicInfo(string filePath);
-    ParserInfo? ParseInfo(string filePath);
+    int GetNumberOfPages(string filePath, bool ignoreInvalidEpubNavFile = false);
+    string GetCoverImage(string fileFilePath, string fileName, string outputDirectory, EncodeFormat encodeFormat, CoverImageSize size = CoverImageSize.Default, bool ignoreInvalidEpubNavFile = false);
+    ComicInfo? GetComicInfo(string filePath, bool ignoreInvalidEpubNavFile = false);
+    ParserInfo? ParseInfo(string filePath, bool ignoreInvalidEpubNavFile = false);
 
     /// <summary>
     /// Scopes styles to .reading-section and replaces img src to the passed apiBase
@@ -34,7 +34,7 @@ public interface IBookService
     /// <param name="fileFilePath"></param>
     /// <param name="targetDirectory">Where the files will be extracted to. If doesn't exist, will be created.</param>
     void ExtractPdfImages(string fileFilePath, string targetDirectory);
-    Task<ICollection<BookChapterItem>> GenerateTableOfContents(Chapter chapter, CancellationToken ct = default);
+    Task<ICollection<BookChapterItem>> GenerateTableOfContents(Chapter chapter, bool ignoreInvalidEpubNavFile = false, CancellationToken ct = default);
     /// <summary>
     /// This returns a single page within the epub book. All html will be rewritten to be scoped within our reader,
     /// all css is scoped, etc.
@@ -49,10 +49,10 @@ public interface IBookService
     /// <param name="ct"></param>
     /// <returns>Full epub HTML Page, scoped to Kavita's reader</returns>
     /// <exception cref="KavitaException">All exceptions throw this</exception>
-    Task<string> GetBookPage(int userId, int page, int chapterId, string cachedEpubPath, string baseUrl, List<PersonalToCDto> ptocBookmarks, List<AnnotationDto> annotations, CancellationToken ct = default);
+    Task<string> GetBookPage(int userId, int page, int chapterId, string cachedEpubPath, string baseUrl, List<PersonalToCDto> ptocBookmarks, List<AnnotationDto> annotations, bool ignoreInvalidEpubNavFile = false, CancellationToken ct = default);
     Task<Dictionary<string, int>> CreateKeyToPageMappingAsync(EpubBookRef book, CancellationToken ct = default);
-    Task<IDictionary<int, int>?> GetWordCountsPerPage(string bookFilePath, CancellationToken ct = default);
-    Task<int> GetWordCountBetweenXPaths(string bookFilePath, string startXpath, int startPage, string endXpath, int endPage, CancellationToken ct = default);
-    Task<string> CopyImageToTempFromBook(int chapterId, BookmarkDto bookmarkDto, string cachedBookPath, CancellationToken ct = default);
-    Task<BookResourceResultDto> GetResourceAsync(string bookFilePath, string requestedKey, CancellationToken ct = default);
+    Task<IDictionary<int, int>?> GetWordCountsPerPage(string bookFilePath, bool ignoreInvalidEpubNavFile = false, CancellationToken ct = default);
+    Task<int> GetWordCountBetweenXPaths(string bookFilePath, string startXpath, int startPage, string endXpath, int endPage, bool ignoreInvalidEpubNavFile = false, CancellationToken ct = default);
+    Task<string> CopyImageToTempFromBook(int chapterId, BookmarkDto bookmarkDto, string cachedBookPath, bool ignoreInvalidEpubNavFile = false, CancellationToken ct = default);
+    Task<BookResourceResultDto> GetResourceAsync(string bookFilePath, string requestedKey, bool ignoreInvalidEpubNavFile = false, CancellationToken ct = default);
 }

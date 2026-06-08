@@ -738,6 +738,11 @@ namespace Kavita.Database.Migrations
                     b.Property<bool>("FolderWatching")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IgnoreInvalidEpubNavFile")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("IncludeInDashboard")
                         .HasColumnType("INTEGER");
 

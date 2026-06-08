@@ -54,6 +54,10 @@ public class Library : IEntityDate, IHasCoverImage
     /// </summary>
     public bool EnableMetadata { get; set; } = true;
     /// <summary>
+    /// Should Kavita ignore malformed EPUB 3 navigation files and continue opening the book
+    /// </summary>
+    public bool IgnoreInvalidEpubNavFile { get; set; } = false;
+    /// <summary>
     /// Should Kavita remove sort articles "The" for the sort name
     /// </summary>
     public bool RemovePrefixForSortName { get; set; } = false;

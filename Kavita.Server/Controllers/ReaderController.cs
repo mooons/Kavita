@@ -801,6 +801,8 @@ public class ReaderController(ICacheService cacheService,
             var chapter = await cacheService.Ensure(bookmarkDto.ChapterId);
             if (chapter == null || chapter.Files.Count == 0)
                 return BadRequest(await localizationService.TranslateAsync(UserId, "cache-file-find"));
+            var chapterInfo = await unitOfWork.ChapterRepository.GetChapterInfoDtoAsync(bookmarkDto.ChapterId);
+            if (chapterInfo == null) return BadRequest(await localizationService.TranslateAsync(UserId, "chapter-doesnt-exist"));
 
             bookmarkDto.Page = readerService.CapPageToChapter(chapter, bookmarkDto.Page);
 
@@ -810,12 +812,14 @@ public class ReaderController(ICacheService cacheService,
             if (Parser.IsEpub(chapter.Files.First().Extension!))
             {
                 var cachedFilePath = cacheService.GetCachedFile(chapter);
-                path = await bookService.CopyImageToTempFromBook(chapter.Id, bookmarkDto, cachedFilePath);
+                path = await bookService.CopyImageToTempFromBook(chapter.Id, bookmarkDto, cachedFilePath,
+                    await GetIgnoreInvalidEpubNavFileAsync(chapterInfo.LibraryId));
 
 
                 var chapterEntity =  await unitOfWork.ChapterRepository.GetChapterAsync(bookmarkDto.ChapterId);
                 if (chapterEntity == null) return BadRequest(await localizationService.TranslateAsync(UserId, "chapter-doesnt-exist"));
-                var toc = await bookService.GenerateTableOfContents(chapterEntity);
+                var toc = await bookService.GenerateTableOfContents(chapterEntity,
+                    await GetIgnoreInvalidEpubNavFileAsync(chapterInfo.LibraryId));
                 chapterTitle = BookService.GetChapterTitleFromToC(toc, bookmarkDto.Page);
             }
             else
@@ -1020,7 +1024,8 @@ public class ReaderController(ICacheService cacheService,
         // Look up the chapter this PTOC is associated with to get the chapter title (if there is one)
         var chapter =  await unitOfWork.ChapterRepository.GetChapterAsync(dto.ChapterId);
         if (chapter == null) return BadRequest(await localizationService.TranslateAsync(userId, "chapter-doesnt-exist"));
-        var toc = await bookService.GenerateTableOfContents(chapter);
+        var toc = await bookService.GenerateTableOfContents(chapter,
+            await GetIgnoreInvalidEpubNavFileAsync(dto.LibraryId));
         var chapterTitle = BookService.GetChapterTitleFromToC(toc, dto.PageNumber);
 
         unitOfWork.UserTableOfContentRepository.Attach(new AppUserTableOfContent()
@@ -1087,4 +1092,8 @@ public class ReaderController(ICacheService cacheService,
         return Ok(await unitOfWork.AppUserProgressRepository.GetFirstProgressForUser(userId));
     }
 
+    private async Task<bool> GetIgnoreInvalidEpubNavFileAsync(int libraryId)
+    {
+        return (await unitOfWork.LibraryRepository.GetLibraryForIdAsync(libraryId))?.IgnoreInvalidEpubNavFile ?? false;
+    }
 }

@@ -116,6 +116,12 @@ public class LibraryBuilder : IEntityBuilder<Library>
         return this;
     }
 
+    public LibraryBuilder WithIgnoreInvalidEpubNavFile(bool ignoreInvalidEpubNavFile)
+    {
+        _library.IgnoreInvalidEpubNavFile = ignoreInvalidEpubNavFile;
+        return this;
+    }
+
     public LibraryBuilder WithAllowScrobbling(bool allowScrobbling)
     {
         _library.AllowScrobbling = allowScrobbling;

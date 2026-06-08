@@ -47,13 +47,13 @@ public class ReadingItemService : IReadingItemService
     /// <param name="filePath">Fully qualified path of file</param>
     /// <param name="enableMetadata">If false, returns null</param>
     /// <returns></returns>
-    private ComicInfo? GetComicInfo(string filePath, bool enableMetadata)
+    private ComicInfo? GetComicInfo(string filePath, bool enableMetadata, bool ignoreInvalidEpubNavFile)
     {
         if (!enableMetadata) return null;
 
         if (Parser.IsEpub(filePath) || Parser.IsPdf(filePath))
         {
-            return _bookService.GetComicInfo(filePath);
+            return _bookService.GetComicInfo(filePath, ignoreInvalidEpubNavFile);
         }
 
         if (Parser.IsComicInfoExtension(filePath))
@@ -72,11 +72,12 @@ public class ReadingItemService : IReadingItemService
     /// <param name="libraryRoot"></param>
     /// <param name="type">Library type to determine parsing to perform</param>
     /// <param name="enableMetadata">Enable Metadata parsing overriding filename parsing</param>
-    public ParserInfo? ParseFile(string path, string rootPath, string libraryRoot, LibraryType type, bool enableMetadata)
+    public ParserInfo? ParseFile(string path, string rootPath, string libraryRoot, LibraryType type, bool enableMetadata,
+        bool ignoreInvalidEpubNavFile = false)
     {
         try
         {
-            var info = Parse(path, rootPath, libraryRoot, type, enableMetadata);
+            var info = Parse(path, rootPath, libraryRoot, type, enableMetadata, ignoreInvalidEpubNavFile);
             if (info == null)
             {
                 _logger.LogError("Unable to parse any meaningful information out of file {FilePath}", path);
@@ -104,7 +105,7 @@ public class ReadingItemService : IReadingItemService
     /// <param name="filePath"></param>
     /// <param name="format"></param>
     /// <returns></returns>
-    public int GetNumberOfPages(string filePath, MangaFormat format)
+    public int GetNumberOfPages(string filePath, MangaFormat format, bool ignoreInvalidEpubNavFile = false)
     {
 
         switch (format)
@@ -116,7 +117,7 @@ public class ReadingItemService : IReadingItemService
             case MangaFormat.Pdf:
             case MangaFormat.Epub:
             {
-                return _bookService.GetNumberOfPages(filePath);
+                return _bookService.GetNumberOfPages(filePath, ignoreInvalidEpubNavFile);
             }
             case MangaFormat.Image:
             {
@@ -128,7 +129,8 @@ public class ReadingItemService : IReadingItemService
         }
     }
 
-    public string GetCoverImage(string filePath, string fileName, MangaFormat format, EncodeFormat encodeFormat, CoverImageSize size = CoverImageSize.Default)
+    public string GetCoverImage(string filePath, string fileName, MangaFormat format, EncodeFormat encodeFormat,
+        CoverImageSize size = CoverImageSize.Default, bool ignoreInvalidEpubNavFile = false)
     {
         if (string.IsNullOrEmpty(filePath) || string.IsNullOrEmpty(fileName))
         {
@@ -138,10 +140,10 @@ public class ReadingItemService : IReadingItemService
 
         return format switch
         {
-            MangaFormat.Epub => _bookService.GetCoverImage(filePath, fileName, _directoryService.CoverImageDirectory, encodeFormat, size),
+            MangaFormat.Epub => _bookService.GetCoverImage(filePath, fileName, _directoryService.CoverImageDirectory, encodeFormat, size, ignoreInvalidEpubNavFile),
             MangaFormat.Archive => _archiveService.GetCoverImage(filePath, fileName, _directoryService.CoverImageDirectory, encodeFormat, size),
             MangaFormat.Image => _imageService.GetCoverImage(filePath, fileName, _directoryService.CoverImageDirectory, encodeFormat, size),
-            MangaFormat.Pdf => _bookService.GetCoverImage(filePath, fileName, _directoryService.CoverImageDirectory, encodeFormat, size),
+            MangaFormat.Pdf => _bookService.GetCoverImage(filePath, fileName, _directoryService.CoverImageDirectory, encodeFormat, size, ignoreInvalidEpubNavFile),
             _ => string.Empty
         };
     }
@@ -183,27 +185,28 @@ public class ReadingItemService : IReadingItemService
     /// <param name="type"></param>
     /// <param name="enableMetadata"></param>
     /// <returns></returns>
-    private ParserInfo? Parse(string path, string rootPath, string libraryRoot, LibraryType type, bool enableMetadata)
+    private ParserInfo? Parse(string path, string rootPath, string libraryRoot, LibraryType type, bool enableMetadata,
+        bool ignoreInvalidEpubNavFile)
     {
         if (_comicVineParser.IsApplicable(path, type))
         {
-            return _comicVineParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, GetComicInfo(path, enableMetadata));
+            return _comicVineParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, GetComicInfo(path, enableMetadata, ignoreInvalidEpubNavFile));
         }
         if (_imageParser.IsApplicable(path, type))
         {
-            return _imageParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, GetComicInfo(path, enableMetadata));
+            return _imageParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, GetComicInfo(path, enableMetadata, ignoreInvalidEpubNavFile));
         }
         if (_bookParser.IsApplicable(path, type))
         {
-            return _bookParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, GetComicInfo(path, enableMetadata));
+            return _bookParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, GetComicInfo(path, enableMetadata, ignoreInvalidEpubNavFile), ignoreInvalidEpubNavFile);
         }
         if (_pdfParser.IsApplicable(path, type))
         {
-            return _pdfParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, GetComicInfo(path, enableMetadata));
+            return _pdfParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, GetComicInfo(path, enableMetadata, ignoreInvalidEpubNavFile));
         }
         if (_basicParser.IsApplicable(path, type))
         {
-            return _basicParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, GetComicInfo(path, enableMetadata));
+            return _basicParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, GetComicInfo(path, enableMetadata, ignoreInvalidEpubNavFile));
         }
 
         return null;

@@ -59,47 +59,49 @@ public partial class BookService(
     /// <summary>
     /// Setup the most lenient book parsing options possible as people have some really bad epubs
     /// </summary>
-    public static readonly EpubReaderOptions BookReaderOptions = new()
-    {
-        PackageReaderOptions = new PackageReaderOptions
-        {
-            IgnoreMissingToc = true,
-            SkipInvalidManifestItems = true,
-        },
-        Epub2NcxReaderOptions = new Epub2NcxReaderOptions
-        {
-            IgnoreMissingContentForNavigationPoints = false
-        },
-        SpineReaderOptions = new SpineReaderOptions
-        {
-            IgnoreMissingManifestItems = false
-        },
-        BookCoverReaderOptions =  new BookCoverReaderOptions
-        {
-            Epub2MetadataIgnoreMissingManifestItem = false
-        }
-    };
+    public static readonly EpubReaderOptions BookReaderOptions = CreateBookReaderOptions();
+    private static readonly EpubReaderOptions IgnoreInvalidNavBookReaderOptions = CreateBookReaderOptions(ignoreInvalidEpubNavFile: true);
+    public static readonly EpubReaderOptions LenientBookReaderOptions = CreateBookReaderOptions(epub2MetadataIgnoreMissingManifestItem: true);
+    private static readonly EpubReaderOptions IgnoreInvalidNavLenientBookReaderOptions = CreateBookReaderOptions(ignoreInvalidEpubNavFile: true, epub2MetadataIgnoreMissingManifestItem: true);
 
-    public static readonly EpubReaderOptions LenientBookReaderOptions = new()
+    public static EpubReaderOptions GetBookReaderOptions(bool ignoreInvalidEpubNavFile = false)
     {
-        PackageReaderOptions = new PackageReaderOptions
+        return ignoreInvalidEpubNavFile ? IgnoreInvalidNavBookReaderOptions : BookReaderOptions;
+    }
+
+    public static EpubReaderOptions GetLenientBookReaderOptions(bool ignoreInvalidEpubNavFile = false)
+    {
+        return ignoreInvalidEpubNavFile ? IgnoreInvalidNavLenientBookReaderOptions : LenientBookReaderOptions;
+    }
+
+    private static EpubReaderOptions CreateBookReaderOptions(bool ignoreInvalidEpubNavFile = false,
+        bool epub2MetadataIgnoreMissingManifestItem = false)
+    {
+        return new EpubReaderOptions
         {
-            IgnoreMissingToc = true,
-            SkipInvalidManifestItems = true,
-        },
-        Epub2NcxReaderOptions = new Epub2NcxReaderOptions
-        {
-            IgnoreMissingContentForNavigationPoints = false
-        },
-        SpineReaderOptions = new SpineReaderOptions
-        {
-            IgnoreMissingManifestItems = false
-        },
-        BookCoverReaderOptions =  new BookCoverReaderOptions
-        {
-            Epub2MetadataIgnoreMissingManifestItem = true
-        }
-    };
+            PackageReaderOptions = new PackageReaderOptions
+            {
+                IgnoreMissingToc = true,
+                SkipInvalidManifestItems = true,
+            },
+            Epub2NcxReaderOptions = new Epub2NcxReaderOptions
+            {
+                IgnoreMissingContentForNavigationPoints = false
+            },
+            Epub3NavDocumentReaderOptions = new Epub3NavDocumentReaderOptions
+            {
+                IgnoreNavFileIsNotValidXmlError = ignoreInvalidEpubNavFile
+            },
+            SpineReaderOptions = new SpineReaderOptions
+            {
+                IgnoreMissingManifestItems = false
+            },
+            BookCoverReaderOptions =  new BookCoverReaderOptions
+            {
+                Epub2MetadataIgnoreMissingManifestItem = epub2MetadataIgnoreMissingManifestItem
+            }
+        };
+    }
 
     private static bool HasClickableHrefPart(HtmlNode anchor)
     {
@@ -489,13 +491,13 @@ public partial class BookService(
         }
     }
 
-    private ComicInfo? GetEpubComicInfo(string filePath)
+    private ComicInfo? GetEpubComicInfo(string filePath, bool ignoreInvalidEpubNavFile)
     {
         EpubBookRef? epubBook = null;
 
         try
         {
-            epubBook = OpenEpubWithFallback(filePath, epubBook);
+            epubBook = OpenEpubWithFallback(filePath, epubBook, ignoreInvalidEpubNavFile);
             if (epubBook == null) return null;
 
             var info = BuildBaseComicInfo(epubBook);
@@ -716,12 +718,12 @@ public partial class BookService(
         }
     }
 
-    private EpubBookRef? OpenEpubWithFallback(string filePath, EpubBookRef? epubBook)
+    private EpubBookRef? OpenEpubWithFallback(string filePath, EpubBookRef? epubBook, bool ignoreInvalidEpubNavFile)
     {
         // default: Refactor this to use the Async version
         try
         {
-            epubBook = EpubReader.OpenBook(filePath, BookReaderOptions);
+            epubBook = EpubReader.OpenBook(filePath, GetBookReaderOptions(ignoreInvalidEpubNavFile));
         }
         catch (Exception ex)
         {
@@ -733,13 +735,13 @@ public partial class BookService(
         }
         finally
         {
-            epubBook ??= EpubReader.OpenBook(filePath, LenientBookReaderOptions);
+            epubBook ??= EpubReader.OpenBook(filePath, GetLenientBookReaderOptions(ignoreInvalidEpubNavFile));
         }
 
         return epubBook;
     }
 
-    public ComicInfo? GetComicInfo(string filePath)
+    public ComicInfo? GetComicInfo(string filePath, bool ignoreInvalidEpubNavFile = false)
     {
         if (!IsValidFile(filePath)) return null;
 
@@ -748,7 +750,7 @@ public partial class BookService(
             return _pdfComicInfoExtractor.GetComicInfo(filePath);
         }
 
-        return GetEpubComicInfo(filePath);
+        return GetEpubComicInfo(filePath, ignoreInvalidEpubNavFile);
     }
 
     private static void ExtractSortTitle(EpubMetadataMeta metadataItem, EpubBookRef epubBook, ComicInfo info)
@@ -881,7 +883,7 @@ public partial class BookService(
         return false;
     }
 
-    public int GetNumberOfPages(string filePath)
+    public int GetNumberOfPages(string filePath, bool ignoreInvalidEpubNavFile = false)
     {
         if (!IsValidFile(filePath)) return 0;
 
@@ -893,7 +895,7 @@ public partial class BookService(
                 return docReader.GetPageCount();
             }
 
-            using var epubBook = EpubReader.OpenBook(filePath, LenientBookReaderOptions);
+            using var epubBook = EpubReader.OpenBook(filePath, GetLenientBookReaderOptions(ignoreInvalidEpubNavFile));
             return epubBook.GetReadingOrder().Count;
         }
         catch (Exception ex)
@@ -940,12 +942,13 @@ public partial class BookService(
         return dict;
     }
 
-    public async Task<IDictionary<int, int>?> GetWordCountsPerPage(string bookFilePath, CancellationToken ct = default)
+    public async Task<IDictionary<int, int>?> GetWordCountsPerPage(string bookFilePath, bool ignoreInvalidEpubNavFile = false,
+        CancellationToken ct = default)
     {
         var ret = new Dictionary<int, int>();
         try
         {
-            using var book = await EpubReader.OpenBookAsync(bookFilePath, LenientBookReaderOptions);
+            using var book = await EpubReader.OpenBookAsync(bookFilePath, GetLenientBookReaderOptions(ignoreInvalidEpubNavFile));
             if (book == null) return null;
 
             var mappings = await CreateKeyToPageMappingAsync(book, ct);
@@ -1039,7 +1042,7 @@ public partial class BookService(
     /// <param name="ct"></param>
     /// <returns></returns>
     public async Task<int> GetWordCountBetweenXPaths(string bookFilePath, string startXpath, int startPage,
-        string endXpath, int endPage, CancellationToken ct = default)
+        string endXpath, int endPage, bool ignoreInvalidEpubNavFile = false, CancellationToken ct = default)
     {
         if (string.IsNullOrEmpty(endXpath)) return 0;
         if (endPage < startPage) return 0;
@@ -1048,7 +1051,7 @@ public partial class BookService(
 
         try
         {
-            using var book = await EpubReader.OpenBookAsync(bookFilePath, LenientBookReaderOptions);
+            using var book = await EpubReader.OpenBookAsync(bookFilePath, GetLenientBookReaderOptions(ignoreInvalidEpubNavFile));
             if (book == null) return 0;
 
             var doc = new HtmlDocument { OptionFixNestedTags = true };
@@ -1214,9 +1217,9 @@ public partial class BookService(
     }
 
     public async Task<string> CopyImageToTempFromBook(int chapterId, BookmarkDto bookmarkDto, string cachedBookPath,
-        CancellationToken ct = default)
+        bool ignoreInvalidEpubNavFile = false, CancellationToken ct = default)
     {
-        using var book = await EpubReader.OpenBookAsync(cachedBookPath, LenientBookReaderOptions);
+        using var book = await EpubReader.OpenBookAsync(cachedBookPath, GetLenientBookReaderOptions(ignoreInvalidEpubNavFile));
 
         var counter = 0;
         var doc = new HtmlDocument { OptionFixNestedTags = true };
@@ -1333,9 +1336,9 @@ public partial class BookService(
     /// <param name="ct"></param>
     /// <returns></returns>
     public async Task<BookResourceResultDto> GetResourceAsync(string bookFilePath, string requestedKey,
-        CancellationToken ct = default)
+        bool ignoreInvalidEpubNavFile = false, CancellationToken ct = default)
     {
-        using var book = await EpubReader.OpenBookAsync(bookFilePath, LenientBookReaderOptions);
+        using var book = await EpubReader.OpenBookAsync(bookFilePath, GetLenientBookReaderOptions(ignoreInvalidEpubNavFile));
         var key = CoalesceKeyForAnyFile(book, requestedKey);
 
         if (!book.Content.AllFiles.ContainsLocalFileRefWithKey(key))
@@ -1355,13 +1358,13 @@ public partial class BookService(
     /// </summary>
     /// <param name="filePath"></param>
     /// <returns></returns>
-    public ParserInfo? ParseInfo(string filePath)
+    public ParserInfo? ParseInfo(string filePath, bool ignoreInvalidEpubNavFile = false)
     {
         if (!Parser.IsEpub(filePath) || !directoryService.FileSystem.File.Exists(filePath)) return null;
 
         try
         {
-            using var epubBook = EpubReader.OpenBook(filePath, LenientBookReaderOptions);
+            using var epubBook = EpubReader.OpenBook(filePath, GetLenientBookReaderOptions(ignoreInvalidEpubNavFile));
 
             // <meta content="The Dark Tower" name="calibre:series"/>
             // <meta content="Wolves of the Calla" name="calibre:title_sort"/>
@@ -1600,9 +1603,9 @@ public partial class BookService(
     /// <param name="ct"></param>
     /// <returns></returns>
     public async Task<ICollection<BookChapterItem>> GenerateTableOfContents(Chapter chapter,
-        CancellationToken ct = default)
+        bool ignoreInvalidEpubNavFile = false, CancellationToken ct = default)
     {
-        using var book = await EpubReader.OpenBookAsync(chapter.Files.ElementAt(0).FilePath, LenientBookReaderOptions);
+        using var book = await EpubReader.OpenBookAsync(chapter.Files.ElementAt(0).FilePath, GetLenientBookReaderOptions(ignoreInvalidEpubNavFile));
         if (book == null) return [];
 
         var mappings = await CreateKeyToPageMappingAsync(book, ct);
@@ -1735,13 +1738,14 @@ public partial class BookService(
     }
 
     public async Task<string> GetBookPage(int userId, int page, int chapterId, string cachedEpubPath, string baseUrl,
-        List<PersonalToCDto> ptocBookmarks, List<AnnotationDto> annotations, CancellationToken ct = default)
+        List<PersonalToCDto> ptocBookmarks, List<AnnotationDto> annotations, bool ignoreInvalidEpubNavFile = false,
+        CancellationToken ct = default)
     {
         var authKey = (await unitOfWork.UserRepository.GetAuthKeysForUserId(userId, ct))
             .First(k => k is { Name: AuthKeyHelper.ImageOnlyKeyName, Provider: AuthKeyProvider.System })
             .Key;
 
-        using var book = await EpubReader.OpenBookAsync(cachedEpubPath, LenientBookReaderOptions);
+        using var book = await EpubReader.OpenBookAsync(cachedEpubPath, GetLenientBookReaderOptions(ignoreInvalidEpubNavFile));
         var mappings = await CreateKeyToPageMappingAsync(book, ct);
         var apiBase = baseUrl + "book/" + chapterId + "/" + string.Format(BookApiUrl, authKey);
 
@@ -1804,7 +1808,8 @@ public partial class BookService(
     /// <param name="outputDirectory">Where to output the file, defaults to covers directory</param>
     /// <param name="encodeFormat">When saving the file, use encoding</param>
     /// <returns></returns>
-    public string GetCoverImage(string fileFilePath, string fileName, string outputDirectory, EncodeFormat encodeFormat, CoverImageSize size = CoverImageSize.Default)
+    public string GetCoverImage(string fileFilePath, string fileName, string outputDirectory, EncodeFormat encodeFormat,
+        CoverImageSize size = CoverImageSize.Default, bool ignoreInvalidEpubNavFile = false)
     {
         if (!IsValidFile(fileFilePath)) return string.Empty;
 
@@ -1813,7 +1818,7 @@ public partial class BookService(
             return GetPdfCoverImage(fileFilePath, fileName, outputDirectory, encodeFormat, size);
         }
 
-        using var epubBook = EpubReader.OpenBook(fileFilePath, LenientBookReaderOptions);
+        using var epubBook = EpubReader.OpenBook(fileFilePath, GetLenientBookReaderOptions(ignoreInvalidEpubNavFile));
         if (epubBook == null) return string.Empty;
 
         try

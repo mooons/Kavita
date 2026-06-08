@@ -45,7 +45,8 @@ public class MetadataService(
     /// <param name="forceUpdate">Force updating cover image even if underlying file has not been modified or chapter already has a cover image</param>
     /// <param name="encodeFormat">Convert image to Encoding Format when extracting the cover</param>
     /// <param name="forceColorScape">Force colorscape gen</param>
-    private bool UpdateChapterCoverImage(Chapter? chapter, bool forceUpdate, EncodeFormat encodeFormat, CoverImageSize coverImageSize, bool forceColorScape = false)
+    private bool UpdateChapterCoverImage(Chapter? chapter, bool forceUpdate, EncodeFormat encodeFormat,
+        CoverImageSize coverImageSize, bool ignoreInvalidEpubNavFile = false, bool forceColorScape = false)
     {
         if (chapter == null) return false;
 
@@ -70,7 +71,8 @@ public class MetadataService(
         logger.LogDebug("[MetadataService] Generating cover image for {File}", firstFile.FilePath);
 
         chapter.CoverImage = readingItemService.GetCoverImage(firstFile.FilePath,
-            ImageService.GetChapterFormat(chapter.Id, chapter.VolumeId), firstFile.Format, encodeFormat, coverImageSize);
+            ImageService.GetChapterFormat(chapter.Id, chapter.VolumeId), firstFile.Format, encodeFormat, coverImageSize,
+            ignoreInvalidEpubNavFile);
 
         imageService.UpdateColorScape(chapter);
 
@@ -186,7 +188,8 @@ public class MetadataService(
     /// <param name="series"></param>
     /// <param name="forceUpdate"></param>
     /// <param name="encodeFormat"></param>
-    private async Task ProcessSeriesCoverGen(Series series, bool forceUpdate, EncodeFormat encodeFormat, CoverImageSize coverImageSize, bool forceColorScape = false)
+    private async Task ProcessSeriesCoverGen(Series series, bool forceUpdate, EncodeFormat encodeFormat,
+        CoverImageSize coverImageSize, bool ignoreInvalidEpubNavFile = false, bool forceColorScape = false)
     {
         logger.LogDebug("[MetadataService] Processing cover image generation for series: {SeriesName}", series.OriginalName);
         try
@@ -200,7 +203,8 @@ public class MetadataService(
                 var index = 0;
                 foreach (var chapter in volume.Chapters)
                 {
-                    var chapterUpdated = UpdateChapterCoverImage(chapter, forceUpdate, encodeFormat, coverImageSize, forceColorScape);
+                    var chapterUpdated = UpdateChapterCoverImage(chapter, forceUpdate, encodeFormat, coverImageSize,
+                        ignoreInvalidEpubNavFile, forceColorScape);
                     // If cover was update, either the file has changed or first scan, and we should force a metadata update
                     UpdateChapterLastModified(chapter, forceUpdate || chapterUpdated);
                     if (index == 0 && chapterUpdated)
@@ -291,7 +295,8 @@ public class MetadataService(
 
                 try
                 {
-                    await ProcessSeriesCoverGen(series, forceUpdate, encodeFormat, coverImageSize, forceColorScape);
+                    await ProcessSeriesCoverGen(series, forceUpdate, encodeFormat, coverImageSize,
+                        library.IgnoreInvalidEpubNavFile, forceColorScape);
                 }
                 catch (Exception ex)
                 {
@@ -347,8 +352,11 @@ public class MetadataService(
 
         var encodeFormat = serverSetting.EncodeMediaAs;
         var coverImageSize = serverSetting.CoverImageSize;
+        var library = await unitOfWork.LibraryRepository.GetLibraryForIdAsync(libraryId, ct: ct);
+        var ignoreInvalidEpubNavFile = library?.IgnoreInvalidEpubNavFile ?? false;
 
-        await GenerateCoversForSeries(series, encodeFormat, coverImageSize, forceUpdate, forceColorScape, ct);
+        await GenerateCoversForSeries(series, encodeFormat, coverImageSize, forceUpdate, ignoreInvalidEpubNavFile,
+            forceColorScape, ct);
     }
 
     /// <summary>
@@ -361,13 +369,15 @@ public class MetadataService(
     /// <param name="forceColorScape">Forces just colorscape generation</param>
     /// <param name="ct"></param>
     public async Task GenerateCoversForSeries(Series series, EncodeFormat encodeFormat, CoverImageSize coverImageSize,
-        bool forceUpdate = false, bool forceColorScape = true, CancellationToken ct = default)
+        bool forceUpdate = false, bool ignoreInvalidEpubNavFile = false, bool forceColorScape = true,
+        CancellationToken ct = default)
     {
         var sw = Stopwatch.StartNew();
         await eventHub.SendMessageAsync(MessageFactory.NotificationProgress,
             MessageFactory.CoverUpdateProgressEvent(series.LibraryId, 0F, ProgressEventType.Started, series.Name), ct: ct);
 
-        await ProcessSeriesCoverGen(series, forceUpdate, encodeFormat, coverImageSize, forceColorScape);
+        await ProcessSeriesCoverGen(series, forceUpdate, encodeFormat, coverImageSize, ignoreInvalidEpubNavFile,
+            forceColorScape);
 
 
         if (unitOfWork.HasChanges())

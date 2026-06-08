@@ -1,4 +1,8 @@
-﻿using System.IO.Abstractions;
+﻿using System;
+using System.IO;
+using System.IO.Abstractions;
+using System.IO.Compression;
+using System.Text;
 using Kavita.API.Database;
 using Kavita.API.Services;
 using Kavita.Models.Entities.Enums;
@@ -170,4 +174,136 @@ public class BookServiceTests
         Assert.True(result.IsSuccess);
         Assert.Equal("image/png", result.ContentType);
     }
+
+    [Fact]
+    public void GetNumberOfPages_ShouldRespectIgnoreInvalidNavFileSetting()
+    {
+        using var epub = CreateEpubWithInvalidNavigationDocument();
+
+        Assert.Equal(0, _bookService.GetNumberOfPages(epub.FilePath));
+        Assert.Equal(1, _bookService.GetNumberOfPages(epub.FilePath, true));
+    }
+
+    [Fact]
+    public async Task GetWordCountsPerPage_ShouldRespectIgnoreInvalidNavFileSetting()
+    {
+        using var epub = CreateEpubWithInvalidNavigationDocument();
+
+        Assert.Null(await _bookService.GetWordCountsPerPage(epub.FilePath));
+
+        var wordCounts = await _bookService.GetWordCountsPerPage(epub.FilePath, true);
+
+        Assert.NotNull(wordCounts);
+        Assert.Single(wordCounts);
+        Assert.Equal(21, wordCounts[0]);
+    }
+
+    [Fact]
+    public void ParseInfo_ShouldRespectIgnoreInvalidNavFileSetting()
+    {
+        using var epub = CreateEpubWithInvalidNavigationDocument();
+
+        Assert.Null(_bookService.ParseInfo(epub.FilePath));
+
+        var parsedInfo = _bookService.ParseInfo(epub.FilePath, true);
+
+        Assert.NotNull(parsedInfo);
+        Assert.Equal("Malformed Nav Book", parsedInfo.Title);
+        Assert.Equal("Malformed Nav Book", parsedInfo.Series);
+    }
+
+    private static TemporaryEpub CreateEpubWithInvalidNavigationDocument()
+    {
+        var tempDirectory = Path.Combine(Path.GetTempPath(), "Kavita.BookServiceTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDirectory);
+
+        var filePath = Path.Combine(tempDirectory, "invalid-nav.epub");
+
+        using (var archive = ZipFile.Open(filePath, ZipArchiveMode.Create))
+        {
+            WriteEntry(archive, "mimetype", "application/epub+zip", Encoding.ASCII, CompressionLevel.NoCompression);
+            WriteEntry(archive, "META-INF/container.xml", ContainerXml);
+            WriteEntry(archive, "OEBPS/content.opf", ContentOpf);
+            WriteEntry(archive, "OEBPS/chapter1.xhtml", Chapter1Xhtml);
+            WriteEntry(archive, "OEBPS/nav.xhtml", InvalidNavXhtml);
+        }
+
+        return new TemporaryEpub(tempDirectory, filePath);
+    }
+
+    private static void WriteEntry(ZipArchive archive, string entryName, string content, Encoding? encoding = null,
+        CompressionLevel compressionLevel = CompressionLevel.Optimal)
+    {
+        var entry = archive.CreateEntry(entryName, compressionLevel);
+        using var stream = entry.Open();
+        using var writer = new StreamWriter(stream, encoding ?? new UTF8Encoding(false));
+        writer.Write(content);
+    }
+
+    private sealed class TemporaryEpub(string directory, string filePath) : IDisposable
+    {
+        public string FilePath { get; } = filePath;
+
+        public void Dispose()
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+    }
+
+    private const string ContainerXml = """
+                                        <?xml version="1.0" encoding="UTF-8"?>
+                                        <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                                          <rootfiles>
+                                            <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+                                          </rootfiles>
+                                        </container>
+                                        """;
+
+    private const string ContentOpf = """
+                                      <?xml version="1.0" encoding="UTF-8"?>
+                                      <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id">
+                                        <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+                                          <dc:identifier id="book-id">urn:uuid:11111111-1111-1111-1111-111111111111</dc:identifier>
+                                          <dc:title>Malformed Nav Book</dc:title>
+                                          <dc:language>en</dc:language>
+                                        </metadata>
+                                        <manifest>
+                                          <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+                                          <item id="chapter1" href="chapter1.xhtml" media-type="application/xhtml+xml"/>
+                                        </manifest>
+                                        <spine>
+                                          <itemref idref="chapter1"/>
+                                        </spine>
+                                      </package>
+                                      """;
+
+    private const string Chapter1Xhtml = """
+                                          <?xml version="1.0" encoding="UTF-8"?>
+                                          <html xmlns="http://www.w3.org/1999/xhtml">
+                                            <head>
+                                              <title>Chapter 1</title>
+                                            </head>
+                                            <body>
+                                              <p>Alpha beta gamma.</p>
+                                            </body>
+                                          </html>
+                                          """;
+
+    private const string InvalidNavXhtml = """
+                                           <?xml version="1.0" encoding="UTF-8"?>
+                                           <html xmlns="http://www.w3.org/1999/xhtml">
+                                             <head>
+                                               <title>Table of Contents</title>
+                                             </head>
+                                             <body>
+                                               <nav>
+                                                 <ol>
+                                                   <li><a href="chapter1.xhtml">Chapter 1</a></li>
+                                                 </ol>
+                                             </body>
+                                           </html>
+                                           """;
 }

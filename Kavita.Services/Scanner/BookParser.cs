@@ -11,10 +11,16 @@ public class BookParser(IDirectoryService directoryService, IBookService bookSer
 {
     public override ParserInfo? Parse(string filePath, string rootPath, string libraryRoot, LibraryType type, bool enableMetadata = true, ComicInfo? comicInfo = null)
     {
+        return Parse(filePath, rootPath, libraryRoot, type, enableMetadata, comicInfo, false);
+    }
+
+    public ParserInfo? Parse(string filePath, string rootPath, string libraryRoot, LibraryType type, bool enableMetadata,
+        ComicInfo? comicInfo, bool ignoreInvalidEpubNavFile)
+    {
         ParserInfo? info;
         if (enableMetadata)
         {
-            info = bookService.ParseInfo(filePath);
+            info = bookService.ParseInfo(filePath, ignoreInvalidEpubNavFile);
             if (info == null) return null;
         }
         else

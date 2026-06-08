@@ -42,6 +42,7 @@ internal sealed record UpdateChapterArgs
     public required Volume Volume { get; init; }
     public required IList<ParserInfo> ParsedInfos { get; init; }
     public required Dictionary<string, Person> DatabasePeople { get; init; }
+    public bool IgnoreInvalidEpubNavFile { get; init; } = false;
     public bool ForceUpdate { get; init; } = false;
 }
 
@@ -121,7 +122,8 @@ public class ProcessSeries(
             var firstParsedInfo = parsedInfos.FirstOrDefault(p => p.ComicInfo != null, firstInfo);
             var databasePeople = await LoadAndCreateMissingChapterPeople(series, parsedInfos);
 
-            await UpdateVolumes(databasePeople, settings, series, parsedInfos, args.ForceUpdate);
+            await UpdateVolumes(databasePeople, settings, series, parsedInfos, args.Library.IgnoreInvalidEpubNavFile,
+                args.ForceUpdate);
             series.Pages = series.Volumes.Sum(v => v.Pages);
 
             series.NormalizedName = series.Name.ToNormalized();
@@ -589,7 +591,8 @@ public class ProcessSeries(
         }
     }
 
-    private async Task UpdateVolumes(Dictionary<string, Person> databasePeople, MetadataSettingsDto settings, Series series, IList<ParserInfo> parsedInfos, bool forceUpdate = false)
+    private async Task UpdateVolumes(Dictionary<string, Person> databasePeople, MetadataSettingsDto settings, Series series,
+        IList<ParserInfo> parsedInfos, bool ignoreInvalidEpubNavFile = false, bool forceUpdate = false)
     {
         // Add new volumes and update chapters per volume
         var distinctVolumes = parsedInfos.DistinctVolumes();
@@ -629,6 +632,7 @@ public class ProcessSeries(
                 Volume = volume,
                 ParsedInfos = infos,
                 DatabasePeople = databasePeople,
+                IgnoreInvalidEpubNavFile = ignoreInvalidEpubNavFile,
                 ForceUpdate = forceUpdate
             });
             volume.Pages = volume.Chapters.Sum(c => c.Pages);
@@ -700,7 +704,7 @@ public class ProcessSeries(
 
 
             // Add files
-            AddOrUpdateFileForChapter(chapter, info, args.ForceUpdate);
+            AddOrUpdateFileForChapter(chapter, info, args.IgnoreInvalidEpubNavFile, args.ForceUpdate);
 
             chapter.Number = info.LowestChapter.ToString(CultureInfo.InvariantCulture);
             chapter.MinNumber = info.LowestChapter;
@@ -811,7 +815,8 @@ public class ProcessSeries(
         }
     }
 
-    private void AddOrUpdateFileForChapter(Chapter chapter, ParserInfo info, bool forceUpdate = false)
+    private void AddOrUpdateFileForChapter(Chapter chapter, ParserInfo info, bool ignoreInvalidEpubNavFile = false,
+        bool forceUpdate = false)
     {
         chapter.Files ??= [];
         var existingFile = chapter.Files.SingleOrDefault(f => f.FilePath == info.FullFilePath);
@@ -823,7 +828,7 @@ public class ProcessSeries(
 
             if (!forceUpdate && !fileService.HasFileBeenModifiedSince(existingFile.FilePath, existingFile.LastModified) && existingFile.Pages != 0) return;
 
-            existingFile.Pages = readingItemService.GetNumberOfPages(info.FullFilePath, info.Format);
+            existingFile.Pages = readingItemService.GetNumberOfPages(info.FullFilePath, info.Format, ignoreInvalidEpubNavFile);
             existingFile.Extension = fileInfo.Extension.ToLowerInvariant();
             existingFile.FileName = Parser.RemoveExtensionIfSupported(existingFile.FilePath);
             existingFile.FilePath = Parser.NormalizePath(existingFile.FilePath);
@@ -835,7 +840,7 @@ public class ProcessSeries(
         else
         {
 
-            var file = new MangaFileBuilder(info.FullFilePath, info.Format, readingItemService.GetNumberOfPages(info.FullFilePath, info.Format))
+            var file = new MangaFileBuilder(info.FullFilePath, info.Format, readingItemService.GetNumberOfPages(info.FullFilePath, info.Format, ignoreInvalidEpubNavFile))
                 .WithExtension(fileInfo.Extension)
                 .WithBytes(fileInfo.Length)
                 .WithHash()
